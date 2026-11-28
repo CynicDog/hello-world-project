@@ -1,0 +1,38 @@
+# docker compose up --build -d
+# curl localhost:8080                       -> Hello, World!
+# docker compose down && docker compose up -d   -> the data is still there (named volume)
+# docker compose down -v                    -> wipes the volume: start from scratch
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: hello
+      POSTGRES_USER: hello
+      POSTGRES_PASSWORD: hello
+    volumes:
+      # A NAMED volume: it belongs to Docker, not to the container, so it survives
+      # `docker compose down`. Only `down -v` removes it.
+      - pgdata:/var/lib/postgresql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hello -d hello"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  hello:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # "postgres" is the service name above; Compose makes it resolvable by DNS.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/hello
+      SPRING_DATASOURCE_USERNAME: hello
+      SPRING_DATASOURCE_PASSWORD: hello
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:

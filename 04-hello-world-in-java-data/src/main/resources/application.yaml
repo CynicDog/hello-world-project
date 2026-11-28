@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: hello-world-data
+  datasource:
+    # Where the database is. Compose and Kubernetes override these three with env vars.
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/hello}
+    username: ${SPRING_DATASOURCE_USERNAME:hello}
+    password: ${SPRING_DATASOURCE_PASSWORD:hello}
+  jpa:
+    hibernate:
+      # Hibernate must NOT create or alter tables; it only checks that the entity
+      # matches what Flyway built. Schema changes are migrations, never side effects.
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,flyway
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+server:
+  port: ${PORT:8080}

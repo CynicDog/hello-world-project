@@ -1,0 +1,24 @@
+name: 04 data
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "04-hello-world-in-java-data/**"
+      - ".github/workflows/04-data.yml"
+      - ".github/workflows/java-image.yml"
+  pull_request:
+    paths:
+      - "04-hello-world-in-java-data/**"
+      - ".github/workflows/04-data.yml"
+      - ".github/workflows/java-image.yml"
+
+jobs:
+  hello:
+    uses: ./.github/workflows/java-image.yml
+    with:
+      project: 04-hello-world-in-java-data
+      image: hello-world-data
+    permissions:
+      contents: read
+      packages: write

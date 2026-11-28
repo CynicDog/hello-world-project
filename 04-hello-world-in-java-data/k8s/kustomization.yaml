@@ -1,0 +1,23 @@
+# kubectl apply -k k8s/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - postgres-statefulset.yaml
+  - postgres-service.yaml
+  - hello-deployment.yaml
+  - hello-service.yaml
+
+# Generates a Secret named postgres-credentials-<hash>. The hash changes whenever a value
+# changes, and every reference below is rewritten to match, so pods roll automatically.
+# These literals are fine for a laptop cluster. In a real cluster the Secret comes from a
+# vault through External Secrets Operator or Sealed Secrets, never from a file in git.
+secretGenerator:
+  - name: postgres-credentials
+    literals:
+      - username=hello
+      - password=hello
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: hello-world-data
