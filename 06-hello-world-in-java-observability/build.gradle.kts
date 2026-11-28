@@ -1,7 +1,10 @@
 plugins {
     java
-    id("org.springframework.boot") version "4.2.0"
-    id("io.spring.dependency-management") version "1.1.7"
+    application
+    // Builds one self-contained app.jar and MERGES META-INF/services files from all dependencies.
+    // The OpenTelemetry exporter finds its HTTP sender through such a file, so a naive
+    // "unzip everything into one jar" would silently break tracing.
+    id("com.gradleup.shadow") version "8.3.9"
 }
 
 group = "dev.cynicdog"
@@ -14,24 +17,35 @@ java {
 repositories { mavenCentral() }
 
 dependencies {
-    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("org.yaml:snakeyaml:2.7")                                   // application.yaml
 
-    // Pillar 2, metrics: Actuator exposes /actuator/prometheus, Micrometer collects the numbers.
-    implementation("org.springframework.boot:spring-boot-starter-actuator")
-    implementation("org.springframework.boot:spring-boot-starter-micrometer-metrics")
-    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
+    // Pillar 2, metrics: the official Prometheus client. We register a counter and a
+    // histogram and render them as the Prometheus text format on GET /metrics.
+    implementation("io.prometheus:prometheus-metrics-core:1.10.0")
+    implementation("io.prometheus:prometheus-metrics-exposition-textformats:1.10.0")
+    implementation("io.prometheus:prometheus-metrics-instrumentation-jvm:1.10.0")  // free JVM metrics
 
-    // Pillar 3, traces: Micrometer Observation -> OpenTelemetry spans -> OTLP export.
-    implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
+    // Pillar 3, traces: the vendor-neutral OpenTelemetry SDK, exporting spans over OTLP/HTTP.
+    implementation(platform("io.opentelemetry:opentelemetry-bom:1.68.0"))
+    implementation("io.opentelemetry:opentelemetry-sdk")
+    implementation("io.opentelemetry:opentelemetry-exporter-otlp")
 
-    // Pillar 1, logs: structured JSON logging is built into Spring Boot (see application.yaml).
+    // Pillar 1, logs: no library. JsonLog.java is 60 lines of hand-written JSON.
 
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-tasks.bootJar { archiveFileName = "app.jar" }
+application {
+    mainClass = "dev.cynicdog.hello.Hello"
+}
+
+tasks.shadowJar {
+    archiveFileName = "app.jar"
+    archiveClassifier = ""
+    mergeServiceFiles()
+}
 
 tasks.test {
     useJUnitPlatform()

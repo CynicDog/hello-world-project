@@ -16,7 +16,7 @@ spec:
       annotations:
         # The classic convention a cluster Prometheus uses to discover what to scrape.
         prometheus.io/scrape: "true"
-        prometheus.io/path: /actuator/prometheus
+        prometheus.io/path: /metrics
         prometheus.io/port: "8080"
     spec:
       containers:
@@ -35,12 +35,12 @@ spec:
           # Kubernetes asks the app itself whether it is alive and whether it may receive traffic.
           livenessProbe:
             httpGet:
-              path: /actuator/health/liveness
+              path: /health
               port: http
             initialDelaySeconds: 10
           readinessProbe:
             httpGet:
-              path: /actuator/health/readiness
+              path: /health
               port: http
             initialDelaySeconds: 5
           resources:

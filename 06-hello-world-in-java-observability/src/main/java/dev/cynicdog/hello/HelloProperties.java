@@ -1,7 +1,0 @@
-package dev.cynicdog.hello;
-
-import org.springframework.boot.context.properties.ConfigurationProperties;
-
-@ConfigurationProperties(prefix = "hello")
-public record HelloProperties(String message) {
-}

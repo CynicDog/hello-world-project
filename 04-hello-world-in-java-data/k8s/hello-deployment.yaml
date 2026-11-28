@@ -20,34 +20,35 @@ spec:
             - name: http
               containerPort: 8080
           env:
-            - name: SPRING_DATASOURCE_URL
+            - name: DB_URL
               value: jdbc:postgresql://postgres:5432/hello
-            - name: SPRING_DATASOURCE_USERNAME
+            - name: DB_USER
               valueFrom:
                 secretKeyRef:
                   name: postgres-credentials
                   key: username
-            - name: SPRING_DATASOURCE_PASSWORD
+            - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: postgres-credentials
                   key: password
-          # Spring Boot Actuator exposes Kubernetes-style probes:
-          #   liveness  -> "the JVM is alive"        (fail: restart the container)
-          #   readiness -> "ready to take traffic"   (fail: remove from the Service)
+          # GET /health does a real query against PostgreSQL and answers "ok".
+          #   startup   -> give the JVM and the migrations time before judging it
+          #   liveness  -> "the process still answers"   (fail: restart the container)
+          #   readiness -> "the database is reachable"   (fail: remove from the Service)
           startupProbe:
             httpGet:
-              path: /actuator/health/liveness
+              path: /health
               port: http
             failureThreshold: 30
             periodSeconds: 2
           livenessProbe:
             httpGet:
-              path: /actuator/health/liveness
+              path: /health
               port: http
           readinessProbe:
             httpGet:
-              path: /actuator/health/readiness
+              path: /health
               port: http
           resources:
             requests:

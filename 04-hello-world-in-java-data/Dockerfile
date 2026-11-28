@@ -11,7 +11,7 @@ COPY gradle ./gradle
 RUN ./gradlew dependencies --no-daemon -q || true
 
 COPY src ./src
-RUN ./gradlew bootJar --no-daemon -q
+RUN ./gradlew jar --no-daemon -q
 
 # ---- Stage 2: the image we actually ship: a JRE, a non-root user, one jar ----
 FROM eclipse-temurin:21-jre

@@ -28,9 +28,9 @@ services:
         condition: service_healthy
     environment:
       # "postgres" is the service name above; Compose makes it resolvable by DNS.
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/hello
-      SPRING_DATASOURCE_USERNAME: hello
-      SPRING_DATASOURCE_PASSWORD: hello
+      DB_URL: jdbc:postgresql://postgres:5432/hello
+      DB_USER: hello
+      DB_PASSWORD: hello
     ports:
       - "8080:8080"
 

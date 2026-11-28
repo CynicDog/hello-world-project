@@ -15,7 +15,7 @@ services:
     depends_on:
       - jaeger
 
-  # Pillar 2: Prometheus PULLS metrics from hello:8080/actuator/prometheus every 5 s.
+  # Pillar 2: Prometheus PULLS metrics from hello:8080/metrics every 5 s.
   prometheus:
     image: prom/prometheus:v3.16.0
     volumes:
