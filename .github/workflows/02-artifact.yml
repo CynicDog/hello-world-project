@@ -1,0 +1,24 @@
+name: 02 artifact
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "02-hello-world-in-java-artifact/**"
+      - ".github/workflows/02-artifact.yml"
+      - ".github/workflows/java-image.yml"
+  pull_request:
+    paths:
+      - "02-hello-world-in-java-artifact/**"
+      - ".github/workflows/02-artifact.yml"
+      - ".github/workflows/java-image.yml"
+
+jobs:
+  hello:
+    uses: ./.github/workflows/java-image.yml
+    with:
+      project: 02-hello-world-in-java-artifact
+      image: hello-world-artifact
+    permissions:
+      contents: read
+      packages: write

@@ -1,0 +1,13 @@
+# Profile "s3": the message is an OBJECT in an S3-compatible bucket.
+hello:
+  s3:
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    region: ${AWS_REGION:us-east-1}
+    access-key: ${AWS_ACCESS_KEY_ID:rustfsadmin}
+    secret-key: ${AWS_SECRET_ACCESS_KEY:rustfsadmin}
+    bucket: ${S3_BUCKET:hello}
+    key: ${S3_KEY:message.txt}
+
+spring:
+  autoconfigure:
+    exclude: org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration

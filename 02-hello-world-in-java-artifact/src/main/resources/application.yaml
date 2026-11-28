@@ -1,0 +1,11 @@
+# The active Spring profile picks WHERE the message lives: h2 | file | s3
+# e.g.  SPRING_PROFILES_ACTIVE=file java -jar build/libs/app.jar
+spring:
+  application:
+    name: hello-world-artifact
+  sql:
+    init:
+      mode: never          # only the h2 profile seeds a database (see application-h2.yaml)
+
+server:
+  port: ${PORT:8080}

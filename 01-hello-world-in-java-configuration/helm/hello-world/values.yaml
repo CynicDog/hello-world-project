@@ -1,0 +1,18 @@
+# Everything a user of the chart is allowed to change lives here.
+# Override from the command line:  helm install hello ./helm/hello-world --set hello.message="Hello, Boss!"
+
+image:
+  repository: ghcr.io/cynicdog/hello-world-configuration
+  tag: latest
+  pullPolicy: Always
+
+replicaCount: 1
+
+hello:
+  # Rendered into a ConfigMap, then injected into the pod as HELLO_MESSAGE.
+  message: "Hello, World!"
+
+service:
+  type: NodePort
+  port: 8080
+  nodePort: 30080

@@ -1,0 +1,8 @@
+# Every setting here can be overridden from the outside.
+# ${HELLO_MESSAGE:...} means: "use the OS variable HELLO_MESSAGE, and if it is
+# not set, fall back to the text after the colon".
+hello:
+  message: ${HELLO_MESSAGE:Hello, nobody! (set the HELLO_MESSAGE environment variable)}
+
+server:
+  port: ${PORT:8080}

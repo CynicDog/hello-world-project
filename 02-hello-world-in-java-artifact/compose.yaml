@@ -1,0 +1,82 @@
+# docker compose up --build
+# docker compose logs hello-h2 hello-file hello-s3     -> three "Hello, World!" lines,
+#                                                        three different storages
+services:
+
+  # ---- 1. the message is a row in an in-memory database inside the app's JVM ----
+  hello-h2:
+    build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: h2
+    ports:
+      - "8081:8080"
+
+  # ---- 2. the message is a file, mounted from the host into the container ----
+  hello-file:
+    build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: file
+      HELLO_FILE: /data/message.txt
+    volumes:
+      - ./message.txt:/data/message.txt:ro
+    ports:
+      - "8082:8080"
+
+  # ---- 3. the message is an object in an S3-compatible bucket ----
+  # RustFS speaks the MinIO/S3 API (MinIO itself archived its repo in 2026; any S3
+  # store works here, including a real AWS bucket: change S3_ENDPOINT and the keys).
+  objectstore:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: rustfsadmin
+      RUSTFS_SECRET_KEY: rustfsadmin
+      RUSTFS_VOLUMES: /data
+      RUSTFS_CONSOLE_ENABLE: "true"
+    volumes:
+      - objectstore-data:/data
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # web console (login rustfsadmin / rustfsadmin)
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-shot job: creates the bucket and uploads message.txt, then exits.
+  # This is the "artifact management" step, deliberately separate from the app.
+  objectstore-init:
+    image: amazon/aws-cli:2.42.5
+    depends_on:
+      objectstore:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: rustfsadmin
+      AWS_SECRET_ACCESS_KEY: rustfsadmin
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - ./message.txt:/message.txt:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        aws --endpoint-url http://objectstore:9000 s3 mb s3://hello || true
+        aws --endpoint-url http://objectstore:9000 s3 cp /message.txt s3://hello/message.txt
+        aws --endpoint-url http://objectstore:9000 s3 ls s3://hello/
+
+  hello-s3:
+    build: .
+    depends_on:
+      objectstore-init:
+        condition: service_completed_successfully
+    environment:
+      SPRING_PROFILES_ACTIVE: s3
+      S3_ENDPOINT: http://objectstore:9000
+      AWS_ACCESS_KEY_ID: rustfsadmin
+      AWS_SECRET_ACCESS_KEY: rustfsadmin
+      S3_BUCKET: hello
+      S3_KEY: message.txt
+    ports:
+      - "8083:8080"
+
+volumes:
+  objectstore-data:

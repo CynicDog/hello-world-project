@@ -1,0 +1,9 @@
+# Profile "file": the message is a FILE on the local file system.
+hello:
+  file:
+    path: ${HELLO_FILE:./message.txt}
+
+spring:
+  autoconfigure:
+    # No database in this profile, so don't let Spring Boot create one.
+    exclude: org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration

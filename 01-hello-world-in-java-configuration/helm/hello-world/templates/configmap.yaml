@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "hello-world.name" . }}
+  labels:
+    {{- include "hello-world.labels" . | nindent 4 }}
+data:
+  HELLO_MESSAGE: {{ .Values.hello.message | quote }}

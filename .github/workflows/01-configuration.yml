@@ -1,0 +1,24 @@
+name: 01 configuration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "01-hello-world-in-java-configuration/**"
+      - ".github/workflows/01-configuration.yml"
+      - ".github/workflows/java-image.yml"
+  pull_request:
+    paths:
+      - "01-hello-world-in-java-configuration/**"
+      - ".github/workflows/01-configuration.yml"
+      - ".github/workflows/java-image.yml"
+
+jobs:
+  hello:
+    uses: ./.github/workflows/java-image.yml
+    with:
+      project: 01-hello-world-in-java-configuration
+      image: hello-world-configuration
+    permissions:
+      contents: read
+      packages: write

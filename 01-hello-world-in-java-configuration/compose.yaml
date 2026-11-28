@@ -1,0 +1,11 @@
+# docker compose up --build
+# docker compose logs hello        -> "Hello, World!"
+services:
+  hello:
+    build: .
+    # Same mechanism as the local run: the message enters the process as an
+    # OS environment variable. The container image itself knows nothing about it.
+    environment:
+      HELLO_MESSAGE: "Hello, World!"
+    ports:
+      - "8080:8080"
