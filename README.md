@@ -31,6 +31,9 @@ Read them in order: each README assumes the previous one.
 ## Prerequisites
 
 * Java 21 (each project ships the Gradle wrapper, nothing else to install)
+* No application framework: every project is plain JDK code plus the one or two libraries its
+  subject needs (a YAML parser, a JDBC driver, the Kafka client, ...). What a framework would
+  hide is written out, so the code can be read top to bottom.
 * Docker Desktop or any Docker engine with Compose v2
 * For the Kubernetes steps: `kind`, `kubectl`, `helm`
 * A GitHub account: the workflows push images to the GitHub Container Registry using the
@@ -41,7 +44,7 @@ Read them in order: each README assumes the previous one.
 ```
 0N-hello-world-in-java-<subject>/
   README.md             # the lesson: what, why, how to run it three ways
-  build.gradle.kts      # Spring Boot 4.2, Java 21
+  build.gradle.kts      # Java 21, JUnit; builds one runnable app.jar
   src/main, src/test    # the code, with a test that pins "Hello, World!"
   Dockerfile            # build with a JDK, run on a JRE as a non-root user
   compose.yaml          # the service plus whatever it needs (database, broker, ...)

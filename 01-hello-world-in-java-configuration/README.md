@@ -6,8 +6,11 @@ code**: it is *configuration*, injected from the outside as the OS environment v
 the environment tells it how to behave ([12-factor: config](https://12factor.net/config)).
 
 ```
-HELLO_MESSAGE ──▶ application.yaml (${HELLO_MESSAGE:...}) ──▶ HelloProperties ──▶ log + GET /
+HELLO_MESSAGE ──▶ application.yaml (${HELLO_MESSAGE:...}) ──▶ Config.get("hello.message") ──▶ println + GET /
 ```
+
+No framework: this is JDK 21 plus one YAML parser. The 60 lines of `Config.java` do what
+frameworks usually hide, so you can read exactly where the message comes from.
 
 | Step | Where the process runs | Who sets `HELLO_MESSAGE` |
 |------|------------------------|--------------------------|
@@ -19,12 +22,13 @@ HELLO_MESSAGE ──▶ application.yaml (${HELLO_MESSAGE:...}) ──▶ HelloP
 
 ```
 src/main/java/dev/cynicdog/hello/
-  HelloApplication.java   # starts Spring Boot, logs the message once on startup
-  HelloProperties.java    # record bound to the `hello.*` block of application.yaml
-  HelloController.java    # GET / returns the message
+  Hello.java              # main(): load config, print the message, start the server
+  Config.java             # reads application.yaml, resolves ${VAR:default} from the OS environment
+  HelloServer.java        # the JDK's built-in HttpServer: GET / returns the message
 src/main/resources/application.yaml   # hello.message: ${HELLO_MESSAGE:<fallback>}
-src/test/.../HelloApplicationTests.java  # asserts the message equals "Hello, World!"
-build.gradle.kts          # Spring Boot 4.2, Java 21; the test task exports HELLO_MESSAGE
+src/test/.../ConfigTest.java          # asserts the message equals "Hello, World!"
+src/test/.../HelloServerTest.java     # asserts GET / returns it
+build.gradle.kts          # Java 21, JUnit 6; builds one runnable app.jar; the test task exports HELLO_MESSAGE
 Dockerfile                # multi-stage: build with a JDK, run on a JRE as a non-root user
 compose.yaml              # docker compose up → container with the env var set
 helm/hello-world/         # Helm chart: ConfigMap + Deployment + Service
@@ -35,22 +39,22 @@ kind-config.yaml          # KIND cluster that exposes port 30080 on your laptop
 
 ```bash
 ./gradlew test            # green: the message arrived through the environment
-./gradlew bootJar         # produces build/libs/app.jar
+./gradlew jar             # produces build/libs/app.jar (our classes + the YAML parser, ~330 KB)
 HELLO_MESSAGE="Hello, World!" java -jar build/libs/app.jar
 ```
 
-Look for the log line `dev.cynicdog.hello.HelloApplication : Hello, World!`, then
-`curl localhost:8080`. Now run it **without** the variable and watch the fallback text
+The first line printed is `Hello, World!`; then `curl localhost:8080`. Now run it **without** the variable and watch the fallback text
 appear: the jar did not change, only its environment did.
 
 How the test proves it: `build.gradle.kts` sets `environment("HELLO_MESSAGE", "Hello, World!")`
-on the test JVM, and the test asserts both `System.getenv` and the Spring bean see that value.
+on the test JVM, and `ConfigTest` asserts both `System.getenv` and `Config` see that value. A
+second test loads the same file with an *empty* environment and gets the fallback text.
 
 ## 2. Containerized process
 
 ```bash
 docker compose up --build -d
-docker compose logs hello        # ... HelloApplication : Hello, World!
+docker compose logs hello        # Hello, World!
 curl localhost:8080
 docker compose down
 ```
@@ -73,7 +77,7 @@ workflow's own `GITHUB_TOKEN`, so no secret needs to be configured.
 kind create cluster --name hello --config kind-config.yaml
 helm install hello ./helm/hello-world
 kubectl rollout status deploy/hello-hello-world
-kubectl logs deploy/hello-hello-world      # ... HelloApplication : Hello, World!
+kubectl logs deploy/hello-hello-world      # Hello, World!
 curl localhost:30080
 ```
 

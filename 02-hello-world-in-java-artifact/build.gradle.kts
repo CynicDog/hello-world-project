@@ -1,7 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "4.2.0"
-    id("io.spring.dependency-management") version "1.1.7"
+    application
 }
 
 group = "dev.cynicdog"
@@ -14,22 +13,34 @@ java {
 repositories { mavenCentral() }
 
 dependencies {
-    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("org.yaml:snakeyaml:2.7")                       // application.yaml
 
-    // Store 1: a relational database (H2 runs inside the JVM, nothing to install)
-    implementation("org.springframework.boot:spring-boot-starter-jdbc")
-    runtimeOnly("com.h2database:h2")
+    // Store 1: a relational database. H2 runs inside the JVM, nothing to install.
+    // Only the driver is needed: the code uses plain JDBC from the JDK.
+    runtimeOnly("com.h2database:h2:2.5.252")
 
-    // Store 3: an S3-compatible object store (MinIO, RustFS, AWS S3 ... same API)
+    // Store 3: an S3-compatible object store (RustFS, MinIO, AWS S3 ... same API)
     implementation(platform("software.amazon.awssdk:bom:2.41.0"))
     implementation("software.amazon.awssdk:s3")
+    runtimeOnly("org.slf4j:slf4j-simple:2.0.20")                   // the SDK logs through SLF4J
 
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.springframework.boot:spring-boot-testcontainers")
-    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(platform("org.testcontainers:testcontainers-bom:2.0.5"))
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
 }
 
-tasks.bootJar { archiveFileName = "app.jar" }
+application {
+    mainClass = "dev.cynicdog.hello.Hello"
+}
+
+tasks.jar {
+    manifest { attributes("Main-Class" to application.mainClass) }
+    archiveFileName = "app.jar"
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(configurations.runtimeClasspath.get().map { zipTree(it) })
+    exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
+}
 
 tasks.test { useJUnitPlatform() }

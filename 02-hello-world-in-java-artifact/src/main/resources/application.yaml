@@ -1,11 +1,23 @@
-# The active Spring profile picks WHERE the message lives: h2 | file | s3
-# e.g.  SPRING_PROFILES_ACTIVE=file java -jar build/libs/app.jar
-spring:
-  application:
-    name: hello-world-artifact
-  sql:
-    init:
-      mode: never          # only the h2 profile seeds a database (see application-h2.yaml)
+# HELLO_STORE picks WHERE the message lives: h2 | file | s3
+hello:
+  store: ${HELLO_STORE:h2}
+
+  # store = h2: the message is a ROW in an in-memory relational database
+  h2:
+    url: jdbc:h2:mem:hello;DB_CLOSE_DELAY=-1
+
+  # store = file: the message is a FILE on the local file system
+  file:
+    path: ${HELLO_FILE:./message.txt}
+
+  # store = s3: the message is an OBJECT in an S3-compatible bucket
+  s3:
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    region: ${AWS_REGION:us-east-1}
+    access-key: ${AWS_ACCESS_KEY_ID:rustfsadmin}
+    secret-key: ${AWS_SECRET_ACCESS_KEY:rustfsadmin}
+    bucket: ${S3_BUCKET:hello}
+    key: ${S3_KEY:message.txt}
 
 server:
   port: ${PORT:8080}

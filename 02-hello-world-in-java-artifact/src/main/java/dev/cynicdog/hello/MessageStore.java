@@ -1,9 +1,9 @@
 package dev.cynicdog.hello;
 
 /**
- * Where the message lives. Exactly one implementation is active at a time,
- * chosen by the Spring profile (h2, file or s3). The rest of the app does not
- * know, or care, which one it is talking to.
+ * Where the message lives. Exactly one implementation is in use at a time, chosen by
+ * HELLO_STORE (see MessageStores). The rest of the program does not know, or care,
+ * which one it is talking to.
  */
 public interface MessageStore {
 

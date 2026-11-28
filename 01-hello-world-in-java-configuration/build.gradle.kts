@@ -1,7 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "4.2.0"
-    id("io.spring.dependency-management") version "1.1.7"
+    application
 }
 
 group = "dev.cynicdog"
@@ -14,13 +13,26 @@ java {
 repositories { mavenCentral() }
 
 dependencies {
-    implementation("org.springframework.boot:spring-boot-starter-web")
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    // The only library: a YAML parser, so we can read application.yaml.
+    implementation("org.yaml:snakeyaml:2.7")
+
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-// The jar gets a stable name so the Dockerfile and the docs can refer to it.
-tasks.bootJar { archiveFileName = "app.jar" }
+application {
+    mainClass = "dev.cynicdog.hello.Hello"
+}
+
+// One self-contained jar: our classes plus every dependency, runnable with `java -jar`.
+tasks.jar {
+    manifest { attributes("Main-Class" to application.mainClass) }
+    archiveFileName = "app.jar"
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(configurations.runtimeClasspath.get().map { zipTree(it) })
+    exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
+}
 
 tasks.test {
     useJUnitPlatform()

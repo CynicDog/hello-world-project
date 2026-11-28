@@ -1,9 +1,0 @@
-# Profile "h2": the message is a ROW in an in-memory relational database.
-spring:
-  datasource:
-    url: jdbc:h2:mem:hello;DB_CLOSE_DELAY=-1
-    username: sa
-    password: ""
-  sql:
-    init:
-      mode: always         # run schema.sql + data.sql on startup
