@@ -19,14 +19,14 @@ spec:
             - containerPort: 8080
               name: http
           env:
-            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+            - name: KAFKA_BOOTSTRAP_SERVERS
               value: kafka-0.kafka:9092
             - name: HELLO_MESSAGE
               value: "Hello, World!"
             - name: HELLO_TOPIC
               value: greetings
-            - name: HELLO_INTERVAL
-              value: 10s
+            - name: HELLO_INTERVAL_SECONDS
+              value: "10"
           readinessProbe:
             httpGet:
               path: /

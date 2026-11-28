@@ -1,6 +1,0 @@
-spring:
-  kafka:
-    # @EmbeddedKafka publishes the address of the in-JVM broker under this property.
-    bootstrap-servers: ${spring.embedded.kafka.brokers}
-hello:
-  heartbeat: false   # no repeats during the test: exactly one startup message

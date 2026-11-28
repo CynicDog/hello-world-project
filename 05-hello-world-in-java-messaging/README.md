@@ -14,22 +14,30 @@ and it is how most cloud systems decouple their parts.
                                    Kafka broker (KRaft)        group "hello-consumers"
 ```
 
+No framework: each application is JDK 21, the official `kafka-clients` library used directly,
+a YAML parser for `application.yaml`, and the JDK's built-in `HttpServer`. The producer is a
+`KafkaProducer` plus a `ScheduledExecutorService`; the consumer is a `KafkaConsumer` in a
+`poll()` loop on its own thread. That is all a Kafka client ever is.
+
 ## What's in the box
 
 ```
-settings.gradle.kts, build.gradle.kts   # one Gradle build, two applications
+settings.gradle.kts, build.gradle.kts   # one Gradle build, two applications (shared settings in the root)
 producer/
+  build.gradle.kts                      # just names the main class
   src/main/java/dev/cynicdog/hello/
-    GreetingPublisher.java    # KafkaTemplate.send(topic, key, message) + logs partition/offset
-    Heartbeat.java            # publishes at startup, then every HELLO_INTERVAL (10s)
-    HelloController.java      # POST / publishes the request body
+    Producer.java             # main(): send at startup, every N seconds, and on POST /
+    GreetingProducer.java     # KafkaProducer: properties (acks=all, String serializers), send(), close()
+    Config.java               # same YAML + ${VAR:default} loader as project 01
   src/main/resources/application.yaml   # bootstrap servers, topic, message, interval
-  src/test/...ProducerApplicationTests  # @EmbeddedKafka: reads the record back from the topic
+  src/test/...GreetingProducerTest      # no broker: the library's MockProducer
+  src/test/...GreetingProducerKafkaTest # Testcontainers: real broker, reads the record back
 consumer/
   src/main/java/dev/cynicdog/hello/
-    GreetingListener.java     # @KafkaListener logs "Hello, World!   (partition=.. offset=..)"
-    HelloController.java      # GET / shows the last message received
-  src/test/...ConsumerApplicationTests  # @EmbeddedKafka: sends a record, awaits the listener
+    Consumer.java             # main(): start the loop, GET / shows the last message
+    GreetingConsumer.java     # KafkaConsumer: subscribe, poll() loop on a thread, wakeup() on close
+  src/test/...GreetingConsumerTest      # no broker: MockConsumer + message formatting
+  src/test/...GreetingConsumerKafkaTest # Testcontainers: produces one record, waits for the loop
 Dockerfile                    # ARG MODULE=producer|consumer
 compose.yaml                  # Kafka (apache/kafka, KRaft) + producer + consumer
 k8s/                          # StatefulSet for Kafka, Deployments for producer and 3 consumers
@@ -41,23 +49,30 @@ k8s/                          # StatefulSet for Kafka, Deployments for producer 
 ./gradlew test
 ```
 
-No Kafka installed? None needed. `@EmbeddedKafka` starts a real broker inside the test JVM.
-The producer test boots the application, then reads topic `greetings` with a plain Kafka
-consumer and asserts the record's value is `Hello, World!`. The consumer test sends a record
-with `KafkaTemplate` and waits (Awaitility) until the listener has logged it.
+Two kinds of test. The *unit* tests need nothing installed: `kafka-clients` ships a
+`MockProducer` and a `MockConsumer`, so `GreetingProducerTest` checks that the record goes to
+topic `greetings` with the right key and value, and `GreetingConsumerTest` checks the loop
+remembers and formats what it receives. The *integration* tests (`...KafkaTest`) start a real
+`apache/kafka` broker in Docker with Testcontainers, publish `Hello, World!` and read it back;
+they are skipped automatically where Docker is absent and run in GitHub Actions.
 
 To run the jars yourself you need a broker. The quickest is the one from `compose.yaml`:
 
 ```bash
 docker compose up -d kafka
-./gradlew bootJar
-java -jar producer/build/libs/app.jar      # SPRING_KAFKA_BOOTSTRAP_SERVERS defaults to localhost:9092
+./gradlew jar
+java -jar producer/build/libs/app.jar      # KAFKA_BOOTSTRAP_SERVERS defaults to localhost:9092
 java -jar consumer/build/libs/app.jar      # second terminal
 ```
 
-Watch the producer log `published 'Hello, World!'   (topic=greetings partition=1 offset=0 key=...)`
-and the consumer log `Hello, World!   (partition=1 offset=0 key=...)`: same partition, same
-offset. That pair of numbers is the message's address inside Kafka.
+Watch the producer print `sent "Hello, World!" -> greetings[1]@0` and the consumer print
+`Hello, World!   (partition=1 offset=0 key=...)`: same partition, same offset. That pair of
+numbers is the message's address inside Kafka.
+
+Start the consumer *first* and the producer later, or the other way round: it makes no
+difference. Start the producer with no broker at all and it prints
+`WARNING: could not publish ... (is Kafka running? will retry)` and keeps serving `/health`;
+nothing crashes, because a missing broker is normal in a distributed system.
 
 ## 2. Compose: scale the consumers
 
@@ -76,7 +91,8 @@ curl -X POST -d 'Hello, Boss!' localhost:8080
 
 With three consumers in group `hello-consumers` and three partitions, Kafka assigns one
 partition to each. Stop one (`docker compose ps` lists them; e.g. `docker kill 05-hello-world-in-java-messaging-consumer-3`)
-and watch its partition move to a survivor: that is a *rebalance*.
+and watch its partition move to a survivor: that is a *rebalance*. Nothing in our code handles
+it; the consumer group protocol inside `kafka-clients` does.
 
 Peek at the raw topic from inside the broker, from the very first record:
 
@@ -118,6 +134,8 @@ Clean up: `kind delete cluster --name hello`.
   Start them in any order; stop the consumer, and the messages wait for it.
 * **Partitions are the unit of parallelism.** Three partitions means up to three consumers in a
   group work in parallel. The key decides the partition, so records with the same key stay ordered.
+* **A Kafka client is a loop.** `poll()`, handle, `poll()` again, on a thread of its own; `wakeup()`
+  and `close()` on shutdown. Libraries wrap this in annotations, but this is what runs underneath.
 * **Kafka keeps the data.** Consumers track offsets; the log stays. New consumers can replay it.
 * **Stateful vs. stateless on Kubernetes.** StatefulSet + headless Service + PVC for the broker,
   Deployments for the apps.
