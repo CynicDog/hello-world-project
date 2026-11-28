@@ -8,9 +8,9 @@ traffic get in from outside (ingress).
 
 ```
                     GREETER_URL
- you ──▶ hello (:8080) ──────────▶ greeter (:8081) ──▶ {"message":"Hello, World!"}
-          │  RestClient, 2s timeout            ▲
-          │  fallback if unreachable           │ only hello may connect (NetworkPolicy)
+ you ──▶ hello (:8080) ──────────▶ greeter (:8081) ──▶ "Hello, World!"
+          │  HttpClient, 2 s timeout         ▲
+          │  fallback if unreachable         │ only hello may connect (NetworkPolicy)
           ▼
     "Hello, World!"   or   "Hello, nobody! (greeter unreachable at ...)"
 ```
@@ -21,33 +21,42 @@ traffic get in from outside (ingress).
 | 2 Compose | `http://greeter:8081` (Compose DNS) | only `hello`, via `ports:` |
 | 3 Kubernetes | `http://hello-greeter:8081` (Service DNS) | only `hello`, via an Ingress |
 
+As in projects 01 and 02 there is no framework: the JDK's `HttpServer` serves, the JDK's
+`HttpClient` calls, and a copy of the 60-line `Config.java` reads `application.yaml`.
+
 ## What's in the box
 
 ```
-settings.gradle.kts, build.gradle.kts   # one Gradle build, two Spring Boot apps
-greeter/                                 # upstream: GET /greeting -> {"message": "..."}
-  src/main/java/dev/cynicdog/hello/greeter/GreeterController.java
+settings.gradle.kts, build.gradle.kts   # one Gradle build, two Java programs (subprojects)
+greeter/                                 # upstream: owns the message
+  src/main/java/dev/cynicdog/hello/greeter/
+    Greeter.java                         # main(): read config, start the server
+    GreeterServer.java                   # GET /greeting -> the message, GET /health -> UP
+    Config.java                          # application.yaml + ${VAR:default} (same as project 01)
   src/main/resources/application.yaml    # greeter.message = ${GREETER_MESSAGE:Hello, World!}, port 8081
+  src/test/.../GreeterServerTest.java    # GET /greeting over a real socket == "Hello, World!"
 hello/                                   # user-facing: GET / -> asks greeter, returns the text
-  src/main/java/dev/cynicdog/hello/GreeterClient.java   # RestClient + fallback
-  src/main/java/dev/cynicdog/hello/HelloController.java # GET /, GET /where
-  src/main/resources/application.yaml    # hello.greeter.url = ${GREETER_URL:...}, timeouts
-  src/test/.../GreeterClientTests.java   # MockRestServiceServer plays greeter
-  src/test/.../GreeterFallbackTests.java # nobody on port 1 -> fallback text
+  src/main/java/dev/cynicdog/hello/
+    Hello.java                           # main(): build the client, ask once, start the server
+    GreeterClient.java                   # HttpClient with timeout + fallback + WARN
+    HelloServer.java                     # GET /, GET /where, GET /health
+    Config.java
+  src/main/resources/application.yaml    # hello.greeter.url = ${GREETER_URL:...}, timeout
+  src/test/.../GreeterClientTest.java    # a stub server plays greeter; nobody on port 1 -> fallback
 Dockerfile                               # ARG MODULE builds either service
 compose.yaml                             # greeter (internal only) + hello (port 8080)
 helm/hello-world/                        # 2 Deployments, 2 Services, Ingress, NetworkPolicy
 kind-config.yaml                         # KIND node ready for ingress-nginx on ports 80/443
 ```
 
-Both apps expose Spring Boot Actuator's `/actuator/health/liveness` and `/readiness`: that is
-what Kubernetes probes in step 3.
+Both programs answer `GET /health` with `{"status":"UP"}`: that is what Kubernetes probes in
+step 3.
 
 ## 1. Local processes
 
 ```bash
-./gradlew test                       # 3 tests: greeter over HTTP, hello with a mock greeter, hello fallback
-./gradlew bootJar                    # greeter/build/libs/app.jar and hello/build/libs/app.jar
+./gradlew test                       # 3 tests: greeter over HTTP, hello with a stub greeter, hello fallback
+./gradlew jar                        # greeter/build/libs/app.jar and hello/build/libs/app.jar (~330 KB each)
 
 java -jar greeter/build/libs/app.jar &      # listens on 8081
 java -jar hello/build/libs/app.jar          # listens on 8080, calls http://localhost:8081
@@ -58,14 +67,14 @@ In another terminal:
 ```bash
 curl localhost:8080          # Hello, World!
 curl localhost:8080/where    # greeter is expected at http://localhost:8081
-curl localhost:8081/greeting # {"message":"Hello, World!"}   (talking to the upstream directly)
+curl localhost:8081/greeting # Hello, World!   (talking to the upstream directly)
 ```
 
 Now kill the greeter process and curl again: `Hello, nobody! (greeter unreachable at
-http://localhost:8081)`, plus a WARN line in hello's log. The call has a 2-second timeout
-(`spring.http.clients.*` in `application.yaml`), so a *slow* greeter cannot freeze hello either.
-That is the whole point of `GreeterClient`: a network call is something that *can fail*, and the
-code says what happens when it does.
+http://localhost:8081)`, plus a `WARN` line on hello's stderr. The call has a 2-second
+connect and request timeout (`hello.greeter.timeout-seconds` in `application.yaml`), so a *slow*
+greeter cannot freeze hello either. That is the whole point of `GreeterClient`: a network call
+is something that *can fail*, and the code says what happens when it does.
 
 ## 2. Containerized processes (Compose)
 
@@ -110,7 +119,7 @@ What happened:
 * **Discovery.** `hello` pods get `GREETER_URL=http://hello-greeter:8081`. `hello-greeter` is a
   ClusterIP Service; cluster DNS resolves it, and it load-balances over greeter pods.
 * **Health.** Each Deployment has a liveness probe (restart me if I hang) and a readiness probe
-  (only send me traffic when I am ready). `kubectl describe pod` shows them.
+  (only send me traffic when I am ready), both hitting `/health`. `kubectl describe pod` shows them.
 * **Ingress.** The `Ingress` object says "Host `hello.localtest.me` → Service `hello-hello`".
   ingress-nginx, listening on the node's port 80 (mapped to your laptop by `kind-config.yaml`),
   does the routing. `greeter` has no Ingress: it stays internal.
@@ -137,6 +146,6 @@ Clean up: `helm uninstall hello && kind delete cluster --name hello`.
 * **Expose the edge, hide the rest.** `greeter` has no host port, no Ingress, and a NetworkPolicy.
   The attack surface is one service, not two.
 * **Every remote call needs a timeout and a plan B.** Two seconds and a fallback message turn an
-  outage into a degraded answer.
-* **Probes are the contract with the platform.** Liveness and readiness let Kubernetes restart
-  and route correctly without knowing anything about Java.
+  outage into a degraded answer. `GreeterClient` is 50 lines and that is most of them.
+* **Probes are the contract with the platform.** `/health` lets Kubernetes restart and route
+  correctly without knowing anything about Java.

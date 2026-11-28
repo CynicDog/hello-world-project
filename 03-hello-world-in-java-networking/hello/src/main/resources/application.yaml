@@ -1,25 +1,10 @@
+# The user-facing service: it has no message of its own and must ask greeter for it.
 hello:
   greeter:
-    # Where the upstream lives. Local: another process on 8081. Compose: the service
-    # name "greeter". Kubernetes: the Service DNS name. The code never changes.
+    # Where greeter is. Laptop: localhost. Compose: the service name. Kubernetes: the Service name.
     url: ${GREETER_URL:http://localhost:8081}
-
-spring:
-  http:
-    clients:
-      # Applied to every RestClient Spring Boot builds. A slow greeter must not hang hello.
-      connect-timeout: 2s
-      read-timeout: 2s
+    # A network call can hang. Never wait forever.
+    timeout-seconds: ${GREETER_TIMEOUT_SECONDS:2}
 
 server:
   port: ${PORT:8080}
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      probes:
-        enabled: true      # adds /actuator/health/liveness and /readiness

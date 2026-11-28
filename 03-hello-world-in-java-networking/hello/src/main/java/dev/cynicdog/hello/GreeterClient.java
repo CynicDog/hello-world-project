@@ -1,40 +1,55 @@
 package dev.cynicdog.hello;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 
 /**
- * Calls the greeter service over HTTP. Network calls fail, so this client has
- * (1) timeouts (spring.http.clients.* in application.yaml), so a slow upstream cannot hang us, and
- * (2) a fallback, so a dead upstream degrades the answer instead of breaking it.
+ * Calls greeter over HTTP with the JDK's HttpClient. A network call is something that
+ * CAN fail, so this class says exactly what happens when it does: a fallback text and
+ * a WARN line, never an exception, never an endless wait.
  */
-@Component
-public class GreeterClient {
+public final class GreeterClient {
 
-    private static final Logger log = LoggerFactory.getLogger(GreeterClient.class);
+    private final URI greetingUri;
+    private final String greeterUrl;
+    private final Duration timeout;
+    private final HttpClient client;
 
-    private final RestClient client;
-    private final GreeterProperties properties;
-
-    public GreeterClient(RestClient.Builder builder, GreeterProperties properties) {
-        this.properties = properties;
-        // The auto-configured builder already carries the timeouts from application.yaml.
-        this.client = builder.baseUrl(properties.url()).build();
+    public GreeterClient(String greeterUrl, Duration timeout) {
+        this.greeterUrl = greeterUrl;
+        this.greetingUri = URI.create(greeterUrl + "/greeting");
+        this.timeout = timeout;
+        this.client = HttpClient.newBuilder().connectTimeout(timeout).build();
     }
 
+    /** The greeting from greeter, or the fallback if greeter cannot be reached in time. */
     public String greeting() {
+        HttpRequest request = HttpRequest.newBuilder(greetingUri).timeout(timeout).GET().build();
         try {
-            Greeting greeting = client.get().uri("/greeting").retrieve().body(Greeting.class);
-            return greeting.message();
-        } catch (RuntimeException e) {
-            log.warn("greeter unreachable at {}: {}", properties.url(), e.getMessage());
-            return "Hello, nobody! (greeter unreachable at " + properties.url() + ")";
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                return fallback("HTTP " + response.statusCode());
+            }
+            return response.body().strip();
+        } catch (IOException e) {
+            // e.g. ConnectException (nobody listening) or HttpTimeoutException (too slow)
+            return fallback(e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return fallback("interrupted");
         }
     }
 
+    private String fallback(String reason) {
+        System.err.println("WARN  greeter unreachable at " + greeterUrl + " (" + reason + "), using fallback");
+        return "Hello, nobody! (greeter unreachable at " + greeterUrl + ")";
+    }
+
     public String greeterUrl() {
-        return properties.url();
+        return greeterUrl;
     }
 }

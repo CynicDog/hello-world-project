@@ -11,13 +11,13 @@ WORKDIR /workspace
 
 COPY gradlew settings.gradle.kts build.gradle.kts ./
 COPY gradle ./gradle
-COPY greeter/build.gradle.kts ./greeter/
-COPY hello/build.gradle.kts ./hello/
-RUN ./gradlew :${MODULE}:dependencies --no-daemon -q || true
+# Both subprojects are configured from the root build file, so empty directories are enough
+# for Gradle to download (and Docker to cache) the dependencies before any source is copied.
+RUN mkdir -p greeter hello && ./gradlew :${MODULE}:dependencies --no-daemon -q || true
 
 COPY greeter/src ./greeter/src
 COPY hello/src ./hello/src
-RUN ./gradlew :${MODULE}:bootJar --no-daemon -q
+RUN ./gradlew :${MODULE}:jar --no-daemon -q
 
 # ---- Stage 2: JRE + non-root user + one jar ----
 FROM eclipse-temurin:21-jre

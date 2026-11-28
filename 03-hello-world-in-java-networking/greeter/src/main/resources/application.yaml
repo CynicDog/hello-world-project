@@ -1,15 +1,6 @@
+# The upstream service: it owns the message.
 greeter:
   message: ${GREETER_MESSAGE:Hello, World!}
 
 server:
   port: ${PORT:8081}
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      probes:
-        enabled: true      # adds /actuator/health/liveness and /readiness
