@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: hello-consumer
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      # Consumers in the same group SHARE the topic's partitions: scale to 3 replicas
+      # and each one owns one of the 3 partitions.
+      group-id: ${HELLO_GROUP:hello-consumers}
+      # A brand-new group starts from the beginning of the topic, so nothing is missed.
+      auto-offset-reset: earliest
+
+hello:
+  topic: ${HELLO_TOPIC:greetings}
+
+server:
+  port: ${PORT:8081}

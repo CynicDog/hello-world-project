@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: consumer
+spec:
+  # Three consumers in one group: Kafka gives each of them one of the topic's 3 partitions.
+  replicas: 3
+  selector:
+    matchLabels:
+      app: consumer
+  template:
+    metadata:
+      labels:
+        app: consumer
+    spec:
+      containers:
+        - name: consumer
+          image: ghcr.io/cynicdog/hello-world-messaging-consumer:latest
+          ports:
+            - containerPort: 8081
+              name: http
+          env:
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: kafka-0.kafka:9092
+            - name: HELLO_TOPIC
+              value: greetings
+            - name: HELLO_GROUP
+              value: hello-consumers
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi

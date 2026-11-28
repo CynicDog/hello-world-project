@@ -1,0 +1,35 @@
+name: 05 messaging
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "05-hello-world-in-java-messaging/**"
+      - ".github/workflows/05-messaging.yml"
+      - ".github/workflows/java-image.yml"
+  pull_request:
+    paths:
+      - "05-hello-world-in-java-messaging/**"
+      - ".github/workflows/05-messaging.yml"
+      - ".github/workflows/java-image.yml"
+
+jobs:
+  producer:
+    uses: ./.github/workflows/java-image.yml
+    with:
+      project: 05-hello-world-in-java-messaging
+      image: hello-world-messaging-producer
+      build-args: MODULE=producer
+    permissions:
+      contents: read
+      packages: write
+
+  consumer:
+    uses: ./.github/workflows/java-image.yml
+    with:
+      project: 05-hello-world-in-java-messaging
+      image: hello-world-messaging-consumer
+      build-args: MODULE=consumer
+    permissions:
+      contents: read
+      packages: write

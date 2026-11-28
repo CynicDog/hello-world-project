@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: hello-producer
+  kafka:
+    # Where the broker is. Compose and Kubernetes override this with SPRING_KAFKA_BOOTSTRAP_SERVERS.
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+hello:
+  message: ${HELLO_MESSAGE:Hello, World!}
+  topic: ${HELLO_TOPIC:greetings}
+  # Repeat the message every `interval` while `heartbeat` is true (HELLO_HEARTBEAT=false to stop).
+  heartbeat: ${HELLO_HEARTBEAT:true}
+  interval: ${HELLO_INTERVAL:10s}
+
+server:
+  port: ${PORT:8080}

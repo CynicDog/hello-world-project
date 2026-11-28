@@ -1,0 +1,6 @@
+.gradle/
+build/
+*/build/
+.git/
+k8s/
+*.md
