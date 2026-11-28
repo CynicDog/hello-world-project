@@ -5,50 +5,51 @@ data that lives somewhere outside the process, in three different kinds of stora
 application does not change between them; it only asks a `MessageStore` for the message.
 
 ```
-                      ┌─ profile h2   ─▶ JdbcMessageStore ─▶ row in table GREETING (H2, in-memory)
-HelloController ─▶ MessageStore ─┼─ profile file ─▶ FileMessageStore ─▶ ./message.txt on disk
-                      └─ profile s3   ─▶ S3MessageStore   ─▶ s3://hello/message.txt (RustFS/MinIO/AWS)
+                               ┌─ HELLO_STORE=h2   ─▶ JdbcMessageStore ─▶ row in table GREETING (H2, in-memory)
+Hello.main ─▶ MessageStores.create ─┼─ HELLO_STORE=file ─▶ FileMessageStore ─▶ ./message.txt on disk
+                               └─ HELLO_STORE=s3   ─▶ S3MessageStore   ─▶ s3://hello/message.txt (RustFS/MinIO/AWS)
 ```
 
-The *Spring profile* (`SPRING_PROFILES_ACTIVE`) decides which implementation is wired in.
+One environment variable, `HELLO_STORE`, decides which implementation `MessageStores.create`
+builds. It is a plain `switch`; there is no framework doing the wiring.
 
 ## What's in the box
 
 ```
 src/main/java/dev/cynicdog/hello/
+  Hello.java                   # main(): build the store, print the message, serve it
+  Config.java                  # same YAML + ${VAR:default} loader as project 01
   MessageStore.java            # the interface: read() + location()
-  jdbc/JdbcMessageStore.java   # @Profile("h2")   SELECT message FROM greeting
-  file/FileMessageStore.java   # @Profile("file") Files.readString(path)
-  s3/S3MessageStore.java       # @Profile("s3")   GetObject bucket/key  (AWS SDK v2)
-  s3/S3Config.java             # builds the S3Client from hello.s3.* properties
+  MessageStores.java           # switch (HELLO_STORE) { h2 -> ..., file -> ..., s3 -> ... }
+  JdbcMessageStore.java        # plain JDBC: runs schema.sql + data.sql, SELECT message FROM greeting
+  FileMessageStore.java        # Files.readString(path)
+  S3MessageStore.java          # GetObject bucket/key with the AWS SDK v2
+  HelloServer.java             # JDK HttpServer: GET / (message) and GET /where (which store)
 src/main/resources/
-  application.yaml             # common settings
-  application-h2.yaml          # datasource + schema.sql/data.sql seeding
-  application-file.yaml        # hello.file.path = ${HELLO_FILE:./message.txt}
-  application-s3.yaml          # endpoint, credentials, bucket, key (all overridable by env)
+  application.yaml             # hello.store, hello.h2.*, hello.file.*, hello.s3.* (all overridable by env)
   schema.sql, data.sql         # CREATE TABLE greeting / INSERT 'Hello, World!'
-message.txt                    # the file used by the file profile and uploaded to the bucket
+message.txt                    # the file read by the file store and uploaded to the bucket
 compose.yaml                   # three apps + object store + a one-shot upload job
 ```
 
 ## 1. H2 in-memory database
 
 ```bash
-./gradlew test                      # JdbcMessageStoreTests + FileMessageStoreTests (S3 test needs Docker)
-./gradlew bootJar
-SPRING_PROFILES_ACTIVE=h2 java -jar build/libs/app.jar
+./gradlew test                      # Jdbc, File and MessageStores tests; the S3 test needs Docker
+./gradlew jar
+java -jar build/libs/app.jar        # HELLO_STORE defaults to h2
 curl localhost:8080 ; curl localhost:8080/where
 ```
 
-On startup Spring Boot runs `schema.sql` and `data.sql` against an H2 database that lives
-inside the JVM. The message is now a **row**: `SELECT message FROM greeting WHERE id = 1`.
+On startup `JdbcMessageStore` runs `schema.sql` and `data.sql` through JDBC against an H2
+database that lives inside the JVM. The message is now a **row**: `SELECT message FROM greeting WHERE id = 1`.
 Stop the process and the row is gone, which is exactly what "in-memory" means. (Project 04
 makes it durable with PostgreSQL.)
 
 ## 2. A file on the local file system
 
 ```bash
-SPRING_PROFILES_ACTIVE=file java -jar build/libs/app.jar
+HELLO_STORE=file java -jar build/libs/app.jar
 ```
 
 Reads `./message.txt`. Edit the file, `curl localhost:8080` again: the new text appears without a
@@ -83,16 +84,17 @@ curl localhost:8083
 > store-specific: set `S3_ENDPOINT`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` to a MinIO
 > server or to AWS and it works unchanged.
 
-The S3 test (`S3MessageStoreTests`) starts a throw-away RustFS container with
+The S3 test (`S3MessageStoreTest`) starts a throw-away RustFS container with
 **Testcontainers**, uploads the message and asserts the app reads it back. It runs in GitHub
 Actions (which has Docker) and is skipped automatically on machines without Docker.
 
 ## What to take away
 
-* **Program to an interface.** `MessageStore` has three implementations; the controller and the
+* **Program to an interface.** `MessageStore` has three implementations; the server and the
   tests do not know which one is active.
-* **Profiles select wiring, environment variables select values.** `SPRING_PROFILES_ACTIVE`
-  chooses the store, `HELLO_FILE`, `S3_ENDPOINT`, ... tell it where to look.
+* **One variable selects the wiring, others select values.** `HELLO_STORE` chooses the store,
+  `HELLO_FILE`, `S3_ENDPOINT`, ... tell it where to look. A `switch` statement is all the
+  "dependency injection" this needs.
 * **Seeding is a separate job.** The bucket is filled by `objectstore-init`, not by the app.
   Data lifecycle and application lifecycle are different things.
 * **Object storage is the cloud's file system.** Same code for a laptop store and for AWS S3.
