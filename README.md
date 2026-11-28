@@ -21,9 +21,9 @@ request and, on `main`, publishes its image to `ghcr.io/cynicdog/<image>`.
 |---|---------|-------------------|----------------------------|
 | 01 | [configuration](01-hello-world-in-java-configuration/) | an **environment variable** | 12-factor config, immutable images, multi-stage Dockerfile, CI → GHCR, Helm, ConfigMap |
 | 02 | [artifact](02-hello-world-in-java-artifact/) | a **row**, a **file**, an **object** | one env var selects the implementation, program-to-an-interface, volumes, S3-compatible object storage, Testcontainers |
-| 03 | [networking](03-hello-world-in-java-networking/) | **fetched from another service** | service discovery by DNS, RestClient, timeouts & fallbacks, health probes, Ingress, NetworkPolicy |
-| 04 | [data](04-hello-world-in-java-data/) | a **durable row in PostgreSQL** | Flyway migrations, JPA, Testcontainers, named volumes, StatefulSet + PVC, Secrets, Kustomize |
-| 05 | [messaging](05-hello-world-in-java-messaging/) | an **event on a Kafka topic** | producers/consumers, consumer groups & partitions, scaling consumers, embedded Kafka tests |
+| 03 | [networking](03-hello-world-in-java-networking/) | **fetched from another service** | service discovery by DNS, HttpClient, timeouts & fallbacks, health probes, Ingress, NetworkPolicy |
+| 04 | [data](04-hello-world-in-java-data/) | a **durable row in PostgreSQL** | Flyway migrations, JDBC, Testcontainers, named volumes, StatefulSet + PVC, Secrets, Kustomize |
+| 05 | [messaging](05-hello-world-in-java-messaging/) | an **event on a Kafka topic** | producers/consumers, consumer groups & partitions, scaling consumers, Testcontainers Kafka tests |
 | 06 | [observability](06-hello-world-in-java-observability/) | **logged, counted and traced** | structured JSON logs, Prometheus metrics, OpenTelemetry traces, Grafana, Jaeger, probes |
 
 Read them in order: each README assumes the previous one.
