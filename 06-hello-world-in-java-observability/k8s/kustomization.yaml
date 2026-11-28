@@ -1,0 +1,4 @@
+# kubectl apply -k k8s/
+resources:
+  - deployment.yaml
+  - service.yaml

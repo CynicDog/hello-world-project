@@ -1,0 +1,4 @@
+management:
+  tracing:
+    export:
+      enabled: false    # no collector in unit tests, so don't try to ship spans anywhere

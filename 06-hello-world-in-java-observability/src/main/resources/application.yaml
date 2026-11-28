@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: hello-world-observability      # becomes service.name on every span and metric
+
+hello:
+  message: ${HELLO_MESSAGE:Hello, nobody! (set the HELLO_MESSAGE environment variable)}
+
+server:
+  port: ${PORT:8080}
+
+# ---- Pillar 1: logs -------------------------------------------------------------
+logging:
+  structured:
+    format:
+      console: ecs        # one JSON object per line (Elastic Common Schema).
+                          # Alternatives built into Spring Boot: logstash, gelf.
+
+# ---- Pillar 2: metrics ------------------------------------------------------------
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true     # /actuator/health/liveness and /readiness for Kubernetes
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # publish histogram buckets so Prometheus can compute p95
+  # ---- Pillar 3: traces -----------------------------------------------------------
+  tracing:
+    sampling:
+      probability: 1.0    # trace every request (fine for a demo; sample in production)
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          # Where spans go. Jaeger, Tempo and the OpenTelemetry Collector all accept OTLP/HTTP here.
+          endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}

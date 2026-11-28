@@ -1,0 +1,47 @@
+# docker compose up -d --build   then   ./load.sh
+#   Grafana     http://localhost:3000   (dashboard "Hello, World! observability", no login)
+#   Prometheus  http://localhost:9090   (try: rate(hello_greetings_total[1m]))
+#   Jaeger      http://localhost:16686  (service: hello-world-observability)
+services:
+
+  hello:
+    build: .
+    environment:
+      HELLO_MESSAGE: "Hello, World!"
+      # Pillar 3: spans are pushed (OTLP over HTTP) to Jaeger.
+      OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+    ports:
+      - "8080:8080"
+    depends_on:
+      - jaeger
+
+  # Pillar 2: Prometheus PULLS metrics from hello:8080/actuator/prometheus every 5 s.
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  # Pillar 3: Jaeger stores and shows traces. Port 4318 is the OTLP/HTTP receiver.
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "16686:16686"   # UI
+      - "4318:4318"     # OTLP over HTTP (the app sends spans here)
+
+  # Dashboards. Data sources and one dashboard are provisioned from files, so nothing to click through.
+  grafana:
+    image: grafana/grafana:13.3.2
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - jaeger

@@ -1,0 +1,24 @@
+name: 06 observability
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "06-hello-world-in-java-observability/**"
+      - ".github/workflows/06-observability.yml"
+      - ".github/workflows/java-image.yml"
+  pull_request:
+    paths:
+      - "06-hello-world-in-java-observability/**"
+      - ".github/workflows/06-observability.yml"
+      - ".github/workflows/java-image.yml"
+
+jobs:
+  hello:
+    uses: ./.github/workflows/java-image.yml
+    with:
+      project: 06-hello-world-in-java-observability
+      image: hello-world-observability
+    permissions:
+      contents: read
+      packages: write

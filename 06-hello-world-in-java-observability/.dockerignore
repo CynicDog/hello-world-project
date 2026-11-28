@@ -1,0 +1,7 @@
+.gradle/
+build/
+.git/
+k8s/
+observability/
+*.md
+load.sh
