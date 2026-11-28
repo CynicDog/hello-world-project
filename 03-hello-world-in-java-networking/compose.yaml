@@ -1,0 +1,27 @@
+# docker compose up --build -d
+# curl localhost:8080                -> Hello, World!
+# docker compose stop greeter ; curl localhost:8080   -> Hello, nobody! (greeter unreachable ...)
+# docker compose start greeter ; curl localhost:8080  -> Hello, World!
+services:
+  greeter:
+    build:
+      context: .
+      args:
+        MODULE: greeter
+    environment:
+      GREETER_MESSAGE: "Hello, World!"
+    # No "ports:" here on purpose: greeter is reachable only on the Compose network,
+    # under the DNS name "greeter". Only hello is exposed to your laptop.
+
+  hello:
+    build:
+      context: .
+      args:
+        MODULE: hello
+    environment:
+      # Compose gives every service a DNS name equal to its service name.
+      GREETER_URL: http://greeter:8081
+    ports:
+      - "8080:8080"
+    depends_on:
+      - greeter

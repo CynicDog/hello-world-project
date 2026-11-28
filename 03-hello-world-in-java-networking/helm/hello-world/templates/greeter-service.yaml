@@ -1,0 +1,17 @@
+# ClusterIP: an in-cluster-only address with a DNS name.
+# From any pod in the namespace: http://{{ include "hello-world.greeter.name" . }}:{{ .Values.greeter.port }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "hello-world.greeter.name" . }}
+  labels:
+    {{- include "hello-world.labels" . | nindent 4 }}
+    {{- include "hello-world.greeter.selectorLabels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "hello-world.greeter.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.greeter.port }}
+      targetPort: http

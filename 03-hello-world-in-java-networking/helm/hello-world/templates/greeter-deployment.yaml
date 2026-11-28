@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hello-world.greeter.name" . }}
+  labels:
+    {{- include "hello-world.labels" . | nindent 4 }}
+    {{- include "hello-world.greeter.selectorLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.greeter.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "hello-world.greeter.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hello-world.greeter.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: greeter
+          image: "{{ .Values.greeter.image.repository }}:{{ .Values.greeter.image.tag }}"
+          imagePullPolicy: {{ .Values.greeter.image.pullPolicy }}
+          env:
+            - name: PORT
+              value: {{ .Values.greeter.port | quote }}
+            - name: GREETER_MESSAGE
+              value: {{ .Values.greeter.message | quote }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.greeter.port }}
+          # Liveness: "is the JVM alive?"  Readiness: "may traffic be sent to this pod?"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi

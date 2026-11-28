@@ -1,0 +1,29 @@
+# helm install hello ./helm/hello-world
+# helm upgrade hello ./helm/hello-world --set greeter.message="Hello, Boss!"
+
+greeter:
+  image:
+    repository: ghcr.io/cynicdog/hello-world-networking-greeter
+    tag: latest
+    pullPolicy: Always
+  replicaCount: 1
+  port: 8081
+  message: "Hello, World!"
+
+hello:
+  image:
+    repository: ghcr.io/cynicdog/hello-world-networking-hello
+    tag: latest
+    pullPolicy: Always
+  replicaCount: 2
+  port: 8080
+
+ingress:
+  enabled: true
+  className: nginx
+  # localtest.me and all its subdomains resolve to 127.0.0.1, so no /etc/hosts edit is needed.
+  host: hello.localtest.me
+
+networkPolicy:
+  # Only hello pods may open connections to greeter.
+  enabled: true

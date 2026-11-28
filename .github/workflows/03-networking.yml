@@ -1,0 +1,35 @@
+name: 03 networking
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "03-hello-world-in-java-networking/**"
+      - ".github/workflows/03-networking.yml"
+      - ".github/workflows/java-image.yml"
+  pull_request:
+    paths:
+      - "03-hello-world-in-java-networking/**"
+      - ".github/workflows/03-networking.yml"
+      - ".github/workflows/java-image.yml"
+
+jobs:
+  greeter:
+    uses: ./.github/workflows/java-image.yml
+    with:
+      project: 03-hello-world-in-java-networking
+      image: hello-world-networking-greeter
+      build-args: MODULE=greeter
+    permissions:
+      contents: read
+      packages: write
+
+  hello:
+    uses: ./.github/workflows/java-image.yml
+    with:
+      project: 03-hello-world-in-java-networking
+      image: hello-world-networking-hello
+      build-args: MODULE=hello
+    permissions:
+      contents: read
+      packages: write

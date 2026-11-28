@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hello-world.hello.name" . }}
+  labels:
+    {{- include "hello-world.labels" . | nindent 4 }}
+    {{- include "hello-world.hello.selectorLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.hello.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "hello-world.hello.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hello-world.hello.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: hello
+          image: "{{ .Values.hello.image.repository }}:{{ .Values.hello.image.tag }}"
+          imagePullPolicy: {{ .Values.hello.image.pullPolicy }}
+          env:
+            - name: PORT
+              value: {{ .Values.hello.port | quote }}
+            # Service discovery = DNS. The Service name resolves to greeter's ClusterIP.
+            - name: GREETER_URL
+              value: "http://{{ include "hello-world.greeter.name" . }}:{{ .Values.greeter.port }}"
+          ports:
+            - name: http
+              containerPort: {{ .Values.hello.port }}
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
