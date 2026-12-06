@@ -1,0 +1,2 @@
+rootProject.name = 'hello-world-networking'
+include 'greeter', 'hello'      // two services, one build

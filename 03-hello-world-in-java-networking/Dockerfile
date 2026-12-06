@@ -9,11 +9,12 @@ FROM eclipse-temurin:21-jdk AS build
 ARG MODULE
 WORKDIR /workspace
 
-COPY gradlew settings.gradle.kts build.gradle.kts ./
+COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
-# Both subprojects are configured from the root build file, so empty directories are enough
-# for Gradle to download (and Docker to cache) the dependencies before any source is copied.
-RUN mkdir -p greeter hello && ./gradlew :${MODULE}:dependencies --no-daemon -q || true
+COPY greeter/build.gradle ./greeter/
+COPY hello/build.gradle ./hello/
+# Build files first: Gradle downloads (and Docker caches) the dependencies before any source is copied.
+RUN ./gradlew :${MODULE}:dependencies --no-daemon -q || true
 
 COPY greeter/src ./greeter/src
 COPY hello/src ./hello/src

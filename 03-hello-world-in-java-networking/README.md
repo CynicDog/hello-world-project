@@ -22,27 +22,27 @@ traffic get in from outside (ingress).
 | 3 Kubernetes | `http://hello-greeter:8081` (Service DNS) | only `hello`, via an Ingress |
 
 As in projects 01 and 02 there is no framework: the JDK's `HttpServer` serves, the JDK's
-`HttpClient` calls, and a copy of the 60-line `Config.java` reads `application.yaml`.
+`HttpClient` calls, and a copy of the 54-line `Config.java` reads `application.yaml`.
 
 ## What's in the box
 
 ```
-settings.gradle.kts, build.gradle.kts   # one Gradle build, two Java programs (subprojects)
-greeter/                                 # upstream: owns the message
-  src/main/java/dev/cynicdog/hello/greeter/
-    Greeter.java                         # main(): read config, start the server
-    GreeterServer.java                   # GET /greeting -> the message, GET /health -> UP
-    Config.java                          # application.yaml + ${VAR:default} (same as project 01)
-  src/main/resources/application.yaml    # greeter.message = ${GREETER_MESSAGE:Hello, World!}, port 8081
-  src/test/.../GreeterServerTest.java    # GET /greeting over a real socket == "Hello, World!"
-hello/                                   # user-facing: GET / -> asks greeter, returns the text
+settings.gradle, build.gradle          # one Gradle build, two Java programs (subprojects); shared setup in the root
+greeter/                               # the upstream service, owns the message
+  build.gradle                         # names the main class, exports GREETER_MESSAGE to the test
   src/main/java/dev/cynicdog/hello/
-    Hello.java                           # main(): build the client, ask once, start the server
-    GreeterClient.java                   # HttpClient with timeout + fallback + WARN
-    HelloServer.java                     # GET /, GET /where, GET /health
+    Greeter.java                       # main() + serve(): GET /greeting -> the message, GET /health -> UP
+    Config.java                        # application.yaml + ${VAR:default} (same as project 01)
+  src/main/resources/application.yaml  # greeter.message: ${GREETER_MESSAGE:Hello, World!}, port 8081
+  src/test/.../GreeterTest.java        # GET /greeting over a real socket == "Hello, World!"
+hello/                                 # the user-facing service, asks greeter
+  build.gradle                         # names the main class
+  src/main/java/dev/cynicdog/hello/
+    Hello.java                         # main() + serve(): GET /, GET /where, GET /health
+    GreeterClient.java                 # HttpClient with timeout + fallback + WARN
     Config.java
-  src/main/resources/application.yaml    # hello.greeter.url = ${GREETER_URL:...}, timeout
-  src/test/.../GreeterClientTest.java    # a stub server plays greeter; nobody on port 1 -> fallback
+  src/main/resources/application.yaml  # hello.greeter.url: ${GREETER_URL:http://localhost:8081}, port 8080
+  src/test/.../HelloTest.java          # a stub server plays greeter; nobody on port 1 -> fallback
 Dockerfile                               # ARG MODULE builds either service
 compose.yaml                             # greeter (internal only) + hello (port 8080)
 helm/hello-world/                        # 2 Deployments, 2 Services, Ingress, NetworkPolicy
@@ -146,6 +146,6 @@ Clean up: `helm uninstall hello && kind delete cluster --name hello`.
 * **Expose the edge, hide the rest.** `greeter` has no host port, no Ingress, and a NetworkPolicy.
   The attack surface is one service, not two.
 * **Every remote call needs a timeout and a plan B.** Two seconds and a fallback message turn an
-  outage into a degraded answer. `GreeterClient` is 50 lines and that is most of them.
+  outage into a degraded answer. `GreeterClient` is 40 lines and that is most of them.
 * **Probes are the contract with the platform.** `/health` lets Kubernetes restart and route
   correctly without knowing anything about Java.

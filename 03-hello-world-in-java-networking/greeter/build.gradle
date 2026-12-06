@@ -1,0 +1,3 @@
+application.mainClass = 'dev.cynicdog.hello.Greeter'
+// The test asserts the message arrives through the OS environment, like project 01.
+test { environment 'GREETER_MESSAGE', 'Hello, World!' }
