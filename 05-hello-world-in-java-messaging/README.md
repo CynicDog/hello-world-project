@@ -22,22 +22,20 @@ a YAML parser for `application.yaml`, and the JDK's built-in `HttpServer`. The p
 ## What's in the box
 
 ```
-settings.gradle.kts, build.gradle.kts   # one Gradle build, two applications (shared settings in the root)
+settings.gradle, build.gradle   # one Gradle build, two applications (shared settings in the root)
 producer/
-  build.gradle.kts                      # just names the main class
+  build.gradle                          # just names the main class
   src/main/java/dev/cynicdog/hello/
-    Producer.java             # main(): send at startup, every N seconds, and on POST /
-    GreetingProducer.java     # KafkaProducer: properties (acks=all, String serializers), send(), close()
+    Producer.java             # main(): send at startup, every N seconds, and on POST /; serves /health
+    GreetingProducer.java     # KafkaProducer: properties (acks=all, String serializers), send() -> topic[partition]@offset
     Config.java               # same YAML + ${VAR:default} loader as project 01
   src/main/resources/application.yaml   # bootstrap servers, topic, message, interval
-  src/test/...GreetingProducerTest      # no broker: the library's MockProducer
-  src/test/...GreetingProducerKafkaTest # Testcontainers: real broker, reads the record back
+  src/test/...GreetingProducerTest      # MockProducer (no broker) + a Testcontainers test against a real broker
 consumer/
   src/main/java/dev/cynicdog/hello/
-    Consumer.java             # main(): start the loop, GET / shows the last message
+    Consumer.java             # main(): start the loop; GET / shows the last message, /health
     GreetingConsumer.java     # KafkaConsumer: subscribe, poll() loop on a thread, wakeup() on close
-  src/test/...GreetingConsumerTest      # no broker: MockConsumer + message formatting
-  src/test/...GreetingConsumerKafkaTest # Testcontainers: produces one record, waits for the loop
+  src/test/...GreetingConsumerTest      # MockConsumer (no broker) + a Testcontainers test against a real broker
 Dockerfile                    # ARG MODULE=producer|consumer
 compose.yaml                  # Kafka (apache/kafka, KRaft) + producer + consumer
 k8s/                          # StatefulSet for Kafka, Deployments for producer and 3 consumers
@@ -52,7 +50,7 @@ k8s/                          # StatefulSet for Kafka, Deployments for producer 
 Two kinds of test. The *unit* tests need nothing installed: `kafka-clients` ships a
 `MockProducer` and a `MockConsumer`, so `GreetingProducerTest` checks that the record goes to
 topic `greetings` with the right key and value, and `GreetingConsumerTest` checks the loop
-remembers and formats what it receives. The *integration* tests (`...KafkaTest`) start a real
+remembers and formats what it receives. The *integration* tests (the second test in each class) start a real
 `apache/kafka` broker in Docker with Testcontainers, publish `Hello, World!` and read it back;
 they are skipped automatically where Docker is absent and run in GitHub Actions.
 

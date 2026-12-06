@@ -8,10 +8,10 @@ FROM eclipse-temurin:21-jdk AS build
 ARG MODULE
 WORKDIR /workspace
 
-COPY gradlew settings.gradle.kts build.gradle.kts ./
+COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
-COPY producer/build.gradle.kts ./producer/
-COPY consumer/build.gradle.kts ./consumer/
+COPY producer/build.gradle ./producer/
+COPY consumer/build.gradle ./consumer/
 # Resolve (and cache) the dependencies before any source is copied.
 RUN ./gradlew :producer:dependencies --no-daemon -q || true
 

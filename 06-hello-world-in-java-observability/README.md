@@ -3,33 +3,31 @@
 A service that nobody can see into is a service nobody can run. This project takes the plain
 "Hello, World!" endpoint and makes every request observable through the **three pillars**,
 with no framework: a hand-written JSON logger, the Prometheus client library and the
-OpenTelemetry SDK, wired together in `Hello.main`.
+OpenTelemetry SDK, wired together in `Telemetry.java` (about 100 lines).
 
 ```
                  ┌─ log line   {"message":"Greeted","trace_id":...}  ──▶ stdout ──▶ docker logs / Loki / Elastic
-GET /  ─▶ Greeter ─┼─ metrics    hello_greetings_total, hello_greet_duration_seconds ──▶ GET /metrics ──▶ Prometheus (pull) ──▶ Grafana
+GET /  ─▶ greet() ─┼─ metrics    hello_greetings_total, hello_greet_duration_seconds ──▶ GET /metrics ──▶ Prometheus (pull) ──▶ Grafana
                  └─ span       "hello.greet" inside the "GET /" span ──▶ OTLP (push) ──▶ Jaeger
 ```
 
 | Pillar | Question it answers | Here |
 |--------|---------------------|------|
-| Logs | *what happened?* | `JsonLog.java`: one JSON object per line, with `trace_id` |
-| Metrics | *how much / how fast, over time?* | `Metrics.java`: Prometheus client → `/metrics` → Prometheus → Grafana |
-| Traces | *where did this one request spend its time?* | `Tracing.java`: OpenTelemetry SDK → OTLP → Jaeger |
+| Logs | *what happened?* | `Telemetry.log()`: one hand-written JSON object per line, with `trace_id` |
+| Metrics | *how much / how fast, over time?* | Prometheus client → `/metrics` → Prometheus → Grafana |
+| Traces | *where did this one request spend its time?* | OpenTelemetry SDK → OTLP → Jaeger |
 
 ## What's in the box
 
 ```
 src/main/java/dev/cynicdog/hello/
-  Hello.java          # main(): build the three pillars, start the server, flush spans on exit
+  Hello.java          # main(), the JDK HttpServer (GET /  /slow  /metrics  /health, a SERVER span per
+                      # request) and greet(): the one method that is logged, counted and traced
+  Telemetry.java      # the three pillars: log() writes JSON lines with trace_id/span_id; a Prometheus
+                      # counter + histogram + JVM metrics; the OpenTelemetry SDK with its OTLP exporter
   Config.java         # application.yaml + ${VAR:default}, as in project 01
-  JsonLog.java        # pillar 1: JSON lines to stdout, trace_id/span_id from the current span
-  Metrics.java        # pillar 2: counter + histogram + JVM metrics, rendered as Prometheus text
-  Tracing.java        # pillar 3: OpenTelemetry SDK: resource, OTLP exporter, batch processor
-  Greeter.java        # the one method that is logged, counted and traced
-  HelloServer.java    # JDK HttpServer: GET /  /slow  /metrics  /health; a SERVER span per request
 src/main/resources/application.yaml   # HELLO_MESSAGE, PORT, OTLP_TRACES_ENDPOINT, OTLP_TRACES_ENABLED
-src/test/...          # HelloServerTest (real server on a free port), JsonLogTest (escaping)
+src/test/HelloTest.java               # real server on a free port, export off; metrics, health, JSON escaping
 compose.yaml          # hello + Prometheus + Jaeger + Grafana
 observability/
   prometheus.yml      # scrape hello:8080/metrics every 5 s
@@ -39,7 +37,7 @@ load.sh               # curl loop to generate traffic
 k8s/                  # Deployment with probes + scrape annotations, NodePort Service
 ```
 
-`build.gradle.kts` uses the Shadow plugin instead of a plain `jar` task: the OpenTelemetry
+`build.gradle` uses the Shadow plugin instead of a plain `jar` task: the OpenTelemetry
 exporter discovers its HTTP sender through `META-INF/services`, and Shadow *merges* those files
 from every dependency into the one `app.jar`. Without that, tracing silently breaks.
 
@@ -74,8 +72,8 @@ and the console shows **one JSON object per line** instead of free text (this is
 {"@timestamp":"2026-11-28T05:00:09.950383574Z","level":"INFO","service":"hello-world-observability","message":"Greeted","trace_id":"7ab43cb168eacd25c89a1c98a5128fd7","span_id":"c41948d43e33f396"}
 ```
 
-`trace_id` and `span_id` are there because `log.info("Greeted")` ran inside the `hello.greet`
-span (`Greeter.java`). Paste that `trace_id` into Jaeger (step 2) and you land on the exact
+`trace_id` and `span_id` are there because `t.log("INFO", "Greeted")` ran inside the `hello.greet`
+span (`Hello.greet`). Paste that `trace_id` into Jaeger (step 2) and you land on the exact
 request. That link between a log line and a trace is the whole point of structured logging.
 
 Without a collector running, the OpenTelemetry SDK prints `Failed to export N spans ...

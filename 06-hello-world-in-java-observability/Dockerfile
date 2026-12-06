@@ -5,8 +5,8 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 
 # Copy only the build files first: Docker caches this layer, so dependencies are
-# downloaded again only when build.gradle.kts changes, not on every code change.
-COPY gradlew settings.gradle.kts build.gradle.kts ./
+# downloaded again only when build.gradle changes, not on every code change.
+COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
 RUN ./gradlew dependencies --no-daemon -q || true
 

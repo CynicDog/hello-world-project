@@ -4,16 +4,12 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 
-/**
- * Entry point of the consumer: join a consumer group, print every greeting that arrives,
- * and show the latest one at GET /. It never knows who sent them.
- */
+/** Joins a consumer group, prints every greeting that arrives, and shows the latest one at GET /. It never knows who sent them. */
 public final class Consumer {
 
     public static void main(String[] args) throws IOException {
-        Config config = Config.load("application.yaml", System.getenv());
+        Config config = new Config("application.yaml", System.getenv());
         String topic = config.get("hello.topic");
         String group = config.get("hello.group");
 
@@ -23,22 +19,21 @@ public final class Consumer {
         System.out.println("Waiting for messages on topic \"" + topic + "\" as a member of group \"" + group
                 + "\" (broker " + config.get("kafka.bootstrap-servers") + "; if it is down, the client keeps retrying)");
 
-        HttpServer server = HttpServer.create(new InetSocketAddress(config.getInt("server.port")), 0);
-        server.createContext("/health", exchange -> respond(exchange, "UP"));
-        server.createContext("/", exchange -> {
-            String last = consumer.lastMessage();
-            respond(exchange, last == null ? "nothing yet" : last);
-        });
-        server.start();
+        HttpServer server = serve(config.getInt("server.port"), consumer);
         System.out.println("Listening on http://localhost:" + server.getAddress().getPort() + "/  (Ctrl-C to stop)");
     }
 
-    private static void respond(com.sun.net.httpserver.HttpExchange exchange, String text) throws IOException {
-        byte[] body = (text + "\n").getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().add("Content-Type", "text/plain; charset=utf-8");
-        exchange.sendResponseHeaders(200, body.length);
-        try (OutputStream out = exchange.getResponseBody()) {
-            out.write(body);
-        }
+    /** GET / -> the last message (or "nothing yet"); GET /health -> UP. */
+    static HttpServer serve(int port, GreetingConsumer consumer) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+        server.createContext("/", exchange -> {
+            String text = exchange.getRequestURI().getPath().equals("/health") ? "UP"
+                    : consumer.lastMessage() == null ? "nothing yet" : consumer.lastMessage();
+            byte[] body = (text + "\n").getBytes();
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) { out.write(body); }
+        });
+        server.start();
+        return server;
     }
 }
