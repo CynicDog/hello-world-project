@@ -44,7 +44,7 @@ Read them in order: each README assumes the previous one.
 ```
 0N-hello-world-in-java-<subject>/
   README.md             # the lesson: what, why, how to run it three ways
-  build.gradle.kts      # Java 21, JUnit; builds one runnable app.jar
+  build.gradle          # Java 21, JUnit; builds one runnable app.jar
   src/main, src/test    # the code, with a test that pins "Hello, World!"
   Dockerfile            # build with a JDK, run on a JRE as a non-root user
   compose.yaml          # the service plus whatever it needs (database, broker, ...)
