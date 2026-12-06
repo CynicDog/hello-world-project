@@ -1,0 +1,56 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'dev.cynicdog'
+version = '0.0.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories { mavenCentral() }
+
+dependencies {
+    implementation 'org.yaml:snakeyaml:2.7'                            // application.yaml
+    runtimeOnly 'org.postgresql:postgresql:42.7.14'                    // the JDBC driver; the code is plain java.sql
+    implementation 'org.flywaydb:flyway-core:12.11.0'                  // versioned SQL files, applied once, recorded in the DB
+    runtimeOnly 'org.flywaydb:flyway-database-postgresql:12.11.0'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.20'                        // Flyway logs through SLF4J
+
+    testImplementation platform('org.junit:junit-bom:6.1.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation platform('org.testcontainers:testcontainers-bom:2.0.5')
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
+}
+
+application.mainClass = 'dev.cynicdog.hello.Hello'
+
+// Flyway finds its PostgreSQL support through META-INF/services files (Java's ServiceLoader), and
+// flyway-core and flyway-database-postgresql ship a file with the SAME name. Unzipping every
+// dependency into one jar would keep only one, so this task concatenates them first.
+def mergeServiceFiles = tasks.register('mergeServiceFiles') {
+    def out = layout.buildDirectory.dir('merged-services')
+    inputs.files configurations.runtimeClasspath
+    outputs.dir out
+    doLast {
+        def merged = [:].withDefault { new LinkedHashSet<String>() }
+        configurations.runtimeClasspath.each { jar ->
+            zipTree(jar).matching { include 'META-INF/services/*' }.each { f -> merged[f.name].addAll(f.readLines().findAll { it.trim() }) }
+        }
+        def dir = new File(out.get().asFile, 'META-INF/services'); dir.deleteDir(); dir.mkdirs()
+        merged.each { name, lines -> new File(dir, name).text = lines.join('\n') + '\n' }
+    }
+}
+
+// One runnable app.jar: our classes plus every dependency.
+jar {
+    dependsOn mergeServiceFiles
+    manifest.attributes 'Main-Class': application.mainClass
+    archiveFileName = 'app.jar'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from({ configurations.runtimeClasspath.collect { zipTree(it) } }) { exclude 'META-INF/services/**' }
+    from mergeServiceFiles
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+}
+
+test { useJUnitPlatform() }

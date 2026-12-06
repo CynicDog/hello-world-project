@@ -13,7 +13,7 @@ Still no framework: JDBC from the JDK, Flyway used as a plain library, and the J
                  │ Flyway: V1__create_greeting.sql              │
                  │         V2__seed_hello_world.sql             │
                  └──────────────────────┬──────────────────────┘
-GET  /          ─▶ HelloServer ─▶ GreetingRepository (JDBC) ─▶ PostgreSQL ─▶ volume / PVC
+GET  /          ─▶ Hello.serve ─▶ GreetingRepository (JDBC) ─▶ PostgreSQL ─▶ volume / PVC
 POST / "text"   ─▶
 GET  /greetings ─▶
 GET  /health    ─▶
@@ -23,20 +23,17 @@ GET  /health    ─▶
 
 ```
 src/main/java/dev/cynicdog/hello/
-  Hello.java                  # main(): migrate, print the latest greeting, serve
+  Hello.java                  # main(): migrate, print the latest greeting, serve GET / , /greetings, POST /, /health
   Config.java                 # same YAML + ${VAR:default} loader as project 01
-  Database.java               # url/user/password; migrate() runs Flyway; connect() opens a JDBC connection
-  GreetingRepository.java     # three SQL statements: latest(), all(), add(text)
-  Greetings.java              # normalize(): trims, refuses blank or over-long text
-  HelloServer.java            # GET / (text), GET /greetings (one per line), POST / (text body), GET /health
+  GreetingRepository.java     # url/user/password; migrate() runs Flyway; latest(), all(), add(text) are three SQL statements
 src/main/resources/
   application.yaml            # db.url / db.user / db.password from DB_URL, DB_USER, DB_PASSWORD
   db/migration/V1__create_greeting.sql   # CREATE TABLE greeting ...
   db/migration/V2__seed_hello_world.sql  # INSERT 'Hello, World!'
 src/test/java/dev/cynicdog/hello/
-  GreetingsTest.java          # pure unit tests, no database
+  GreetingRulesTest.java      # input rules and the seed migration, no database
   GreetingRepositoryTest.java # Testcontainers: real PostgreSQL 18, 2 migrations, repository + HTTP round trip
-build.gradle.kts              # Java 21; merges META-INF/services files so Flyway's plugins survive the fat jar
+build.gradle                  # Java 21; merges META-INF/services files so Flyway's plugins survive the fat jar
 compose.yaml                  # postgres:18 with a named volume + the app
 k8s/                          # Kustomize: StatefulSet + PVC, Secret, Deployment, Services
 kind-config.yaml              # KIND cluster that exposes port 30080
@@ -68,14 +65,14 @@ table `flyway_schema_history` remembers which ones already did.
 ```bash
 curl localhost:8080                                  # Hello, World!
 curl -X POST -d 'Hello, Boss!' localhost:8080        # 201, stored
-curl -X POST -d '   '          localhost:8080        # 400, Greetings.normalize refused it
+curl -X POST -d '   '          localhost:8080        # 400, GreetingRepository.add refused it
 curl localhost:8080                                  # Hello, Boss!
 curl localhost:8080/greetings                        # both rows
 curl localhost:8080/health                           # ok  (503 if the database is down)
 ```
 
 Schema changes are new `V3__...sql` files, reviewed in a pull request like any other code. The
-Java code never creates tables; `Database.migrate()` is the only thing that touches the schema.
+Java code never creates tables; `GreetingRepository.migrate()` is the only thing that touches the schema.
 
 `docker rm -f pg` when done; its data goes with it, because that container had no volume.
 
@@ -155,4 +152,4 @@ Clean up: `kind delete cluster --name hello`.
 * **Test against the real thing.** Testcontainers spins up PostgreSQL 18 for the test and throws
   it away; no H2 impersonating Postgres.
 * **A fat jar has sharp edges.** Two libraries shipped a `META-INF/services` file with the same
-  name; `build.gradle.kts` merges them. Frameworks' build plugins do this silently.
+  name; `build.gradle` merges them. Frameworks' build plugins do this silently.
