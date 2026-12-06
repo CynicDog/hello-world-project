@@ -6,25 +6,23 @@ application does not change between them; it only asks a `MessageStore` for the 
 
 ```
                                ┌─ HELLO_STORE=h2   ─▶ JdbcMessageStore ─▶ row in table GREETING (H2, in-memory)
-Hello.main ─▶ MessageStores.create ─┼─ HELLO_STORE=file ─▶ FileMessageStore ─▶ ./message.txt on disk
+Hello.main ─▶ MessageStore.create ─┼─ HELLO_STORE=file ─▶ FileMessageStore ─▶ ./message.txt on disk
                                └─ HELLO_STORE=s3   ─▶ S3MessageStore   ─▶ s3://hello/message.txt (RustFS/MinIO/AWS)
 ```
 
-One environment variable, `HELLO_STORE`, decides which implementation `MessageStores.create`
+One environment variable, `HELLO_STORE`, decides which implementation `MessageStore.create`
 builds. It is a plain `switch`; there is no framework doing the wiring.
 
 ## What's in the box
 
 ```
 src/main/java/dev/cynicdog/hello/
-  Hello.java                   # main(): build the store, print the message, serve it
+  Hello.java                   # main(): build the store, print the message, serve GET / and GET /where
   Config.java                  # same YAML + ${VAR:default} loader as project 01
-  MessageStore.java            # the interface: read() + location()
-  MessageStores.java           # switch (HELLO_STORE) { h2 -> ..., file -> ..., s3 -> ... }
+  MessageStore.java            # the interface, plus create(): switch (HELLO_STORE) { h2 | file | s3 }
   JdbcMessageStore.java        # plain JDBC: runs schema.sql + data.sql, SELECT message FROM greeting
   FileMessageStore.java        # Files.readString(path)
   S3MessageStore.java          # GetObject bucket/key with the AWS SDK v2
-  HelloServer.java             # JDK HttpServer: GET / (message) and GET /where (which store)
 src/main/resources/
   application.yaml             # hello.store, hello.h2.*, hello.file.*, hello.s3.* (all overridable by env)
   schema.sql, data.sql         # CREATE TABLE greeting / INSERT 'Hello, World!'
@@ -35,7 +33,7 @@ compose.yaml                   # three apps + object store + a one-shot upload j
 ## 1. H2 in-memory database
 
 ```bash
-./gradlew test                      # Jdbc, File and MessageStores tests; the S3 test needs Docker
+./gradlew test                      # MessageStoreTest runs here; S3MessageStoreTest needs Docker
 ./gradlew jar
 java -jar build/libs/app.jar        # HELLO_STORE defaults to h2
 curl localhost:8080 ; curl localhost:8080/where
