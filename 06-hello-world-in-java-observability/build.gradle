@@ -3,12 +3,12 @@ plugins {
     id 'application'
     // Shadow merges META-INF/services files from all dependencies into the one app.jar.
     // The OpenTelemetry exporter finds its HTTP sender through such a file; a naive fat jar breaks it.
-    id 'com.gradleup.shadow' version '8.3.9'
+    id 'com.gradleup.shadow' version '9.6.1'
 }
 
 group = 'dev.cynicdog'
 version = '0.0.1'
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+tasks.withType(JavaCompile).configureEach { options.release = 21 }   // Java 21 bytecode, built with any JDK >= 21
 repositories { mavenCentral() }
 
 dependencies {

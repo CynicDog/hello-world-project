@@ -30,7 +30,13 @@ Read them in order: each README assumes the previous one.
 
 ## Prerequisites
 
-* Java 21 (each project ships the Gradle wrapper, nothing else to install)
+The quickest way is a **GitHub Codespace**: open this repository in one and `.devcontainer/`
+gives you Java 21, Docker, `kind`, `kubectl` and `helm` ready to go (4 cores / 8 GB is enough).
+Ports 8080, 8081, 3000, 9090, 16686 and 30080 are forwarded automatically.
+
+On your own machine you need:
+
+* Java 21 or newer (each project ships the Gradle 9 wrapper, nothing else to install)
 * No application framework: every project is plain JDK code plus the one or two libraries its
   subject needs (a YAML parser, a JDBC driver, the Kafka client, ...). What a framework would
   hide is written out, so the code can be read top to bottom.
@@ -44,7 +50,7 @@ Read them in order: each README assumes the previous one.
 ```
 0N-hello-world-in-java-<subject>/
   README.md             # the lesson: what, why, how to run it three ways
-  build.gradle          # Java 21, JUnit; builds one runnable app.jar
+  build.gradle          # Groovy Gradle: Java 21 bytecode, JUnit; builds one runnable app.jar
   src/main, src/test    # the code, with a test that pins "Hello, World!"
   Dockerfile            # build with a JDK, run on a JRE as a non-root user
   compose.yaml          # the service plus whatever it needs (database, broker, ...)

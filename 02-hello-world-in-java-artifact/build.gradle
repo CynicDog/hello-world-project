@@ -5,7 +5,7 @@ plugins {
 
 group = 'dev.cynicdog'
 version = '0.0.1'
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+tasks.withType(JavaCompile).configureEach { options.release = 21 }   // Java 21 bytecode, built with any JDK >= 21
 repositories { mavenCentral() }
 
 dependencies {
